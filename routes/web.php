@@ -42,43 +42,60 @@ use App\Http\Controllers\Admin\ActivityController;
 
 
 
-
-
 use App\Http\Controllers\Admin\ServiceController as AdminService;
 use App\Http\Controllers\Admin\ServicesItemContoller;
 use App\Http\Controllers\Admin\ServiceRequirementContoller;
 use App\Http\Controllers\Admin\ServiceSaleContolller;
 use App\Http\Controllers\Service\ServiceController;
 
+//Workflow
+use App\Http\Controllers\Admin\WorkflowController;
+use App\Http\Controllers\Admin\WorkflowInstanceController;
+use App\Http\Controllers\Admin\ApprovalController;
+
+//menu
+use App\Http\Controllers\Admin\MenuController;
+use App\Http\Controllers\Admin\MenuPermissionController;
+
 // ********************Center******************************
 use App\Http\Controllers\Admin\CandidateProfileController;
 use App\Http\Controllers\Admin\CandidateRegistrationController;
 use App\Http\Controllers\Admin\CandidateEntryController;
-
+use App\Http\Controllers\Admin\CentreCollectionController;
 use App\Http\Controllers\Admin\DisciplineController;
-use App\Http\Controllers\Admin\DocumentCategoryController;
-use App\Http\Controllers\Admin\DocumentController;
-use App\Http\Controllers\Admin\InvigilationCandidateController;
-use App\Http\Controllers\admin\InvigilationListController;
-use App\Http\Controllers\Admin\InvigilationPaymentMethodController;
-use App\Http\Controllers\Admin\InvigilationRoleController;
-use App\Http\Controllers\Admin\InvigilationTypeController;
+
 use App\Http\Controllers\Admin\LateFeeController;
 use App\Http\Controllers\Admin\OverPrintController;
 use App\Http\Controllers\Admin\SponsorUserController;
 use App\Http\Controllers\Admin\SubjectOptionController;
-use App\Http\Controllers\application\InvigilatorProfileController;
+
 use App\Http\Controllers\School\HomeController as SchoolHome;
 use App\Http\Controllers\School\CandidateController;
 use App\Http\Controllers\School\UserController as SchoolUsers;
 use App\Http\Controllers\School\ReportController;
 use App\Http\Controllers\School\PaymentController;
 use App\Http\Controllers\School\HelpController;
+
+
+
+use App\Http\Controllers\Admin\DocumentCategoryController;
+use App\Http\Controllers\Admin\DocumentCommentController;
+use App\Http\Controllers\School\DocumentController as SchoolDocumentController;
+use App\Http\Controllers\Admin\DocumentController;
+use App\Http\Controllers\Admin\DocumentPermissionController;
+use App\Http\Controllers\Admin\DocumentPermissionControllerMulti;
+use App\Http\Controllers\Admin\DocumentVersionController;
+use App\Http\Controllers\Admin\FeeCandidateHistoryController;
+use App\Http\Controllers\Admin\FeeFineController;
+use App\Http\Controllers\Admin\FeeGroupController;
+use App\Http\Controllers\Admin\FeeTypeController;
+use App\Http\Controllers\Admin\FinanceAccountsController;
+use App\Http\Controllers\Admin\FinanceVoucherController;
 // Candidates
 use App\Http\Controllers\Candidate\HomeController as Candidate;
 use App\Http\Controllers\Candidate\PaymentController as CandidatePayment;
 use App\Http\Controllers\Candidate\ProfileController as CandidateProfile;
-use App\Http\Controllers\School\InvigilatorController;
+
 // Sponsors
 use App\Http\Controllers\Sponsor\HomeController as Sponsor;
 use App\Http\Controllers\Sponsor\ProfileController as SponsorProfile;
@@ -88,6 +105,44 @@ use App\Http\Controllers\Sponsor\CandidateController as SponsorCandidate;
 use App\Http\Controllers\RegistrationController;
 
 use Illuminate\Support\Facades\Artisan;
+
+
+//Invigilation
+use App\Http\Controllers\Admin\InvigilationCandidateController;
+use App\Http\Controllers\Admin\InvigilationListController;
+use App\Http\Controllers\Admin\InvigilationPaymentMethodController;
+use App\Http\Controllers\Admin\InvigilationReportController;
+use App\Http\Controllers\Admin\InvigilationRoleController;
+use App\Http\Controllers\Admin\InvigilationTypeController;
+use App\Http\Controllers\Admin\InvigilatorTimeSheetController;
+use App\Http\Controllers\Admin\InviglationProprietorController;
+
+use App\Http\Controllers\Admin\InvitationController;
+use App\Http\Controllers\Admin\InvitationRecipientController;
+use App\Http\Controllers\Admin\InvitationRoleController;
+use App\Http\Controllers\Admin\InvitationScriptFeeController;
+
+use App\Http\Controllers\Admin\PdfCategoryController;
+use App\Http\Controllers\Admin\PdfController;
+use App\Http\Controllers\Admin\PdfTemplateController;
+use App\Http\Controllers\Admin\ServiceEmailController;
+use App\Http\Controllers\Admin\SmsController;
+use App\Http\Controllers\Admin\SmsTemplateController;
+use App\Http\Controllers\Admin\SponsorController;
+use App\Http\Controllers\School\InvigilatorController;
+
+
+
+use App\Http\Controllers\School\InvitationController as SchoolInvitationController;
+
+
+
+use App\Http\Controllers\Application\InvigilatorProfileController;
+use App\Http\Controllers\Application\InvitationResponseController;
+use App\Http\Controllers\Attendance\InvigilatorAttendanceController;
+use App\Models\InvigilationCatergory;
+
+use League\OAuth2\Client\Provider\Google;
 
 /*
 |--------------------------------------------------------------------------
@@ -120,6 +175,54 @@ Route::get('/cache-clear', function () {
 });
 
 
+//Sending Emails with OAuth2
+Route::get('/auth/google', function () {
+
+    $provider = new Google([
+        'clientId' => config('mail.mailers.gmail.client_id'),
+        'clientSecret' => config('mail.mailers.gmail.client_secret'),
+        'redirectUri' => url('/auth/google/callback'), // Must match Google Cloud Console
+    ]);
+
+    if (!request()->has('code')) {
+        $options = [
+            'scope' => [
+                'https://mail.google.com/',
+                'https://www.googleapis.com/auth/gmail.send'
+            ],
+            'access_type' => 'offline',
+            'prompt' => 'consent' // Important for getting refresh token
+        ];
+
+        return redirect($provider->getAuthorizationUrl($options));
+    }
+
+    try {
+        $token = $provider->getAccessToken('authorization_code', [
+            'code' => request('code')
+        ]);
+
+        // Store these securely!
+        $accessToken = $token->getToken();
+        $refreshToken = $token->getRefreshToken();
+        $expires = $token->getExpires();
+
+        return response()->json([
+            'access_token' => $accessToken,
+            'refresh_token' => $refreshToken,
+            'expires' => $expires
+        ]);
+    } catch (\Exception $e) {
+        return response()->json(['error' => $e->getMessage()], 500);
+    }
+});
+Route::get('/auth/google/callback', function () {
+    return redirect('/auth/google?' . http_build_query(request()->all()));
+});
+
+
+
+
 
 
 //registeration-autocomplete-search
@@ -131,9 +234,25 @@ Route::get('/print-timetable', [RegistrationController::class, 'print'])->name('
 Route::post('/payment-transaction', [RegistrationController::class, 'paymentTransaction'])->name('transaction');
 Route::post('/payment-balance', [RegistrationController::class, 'paymentBalance'])->name('balance');
 // applications
-Route::get('/applications/{token}', [InvigilatorProfileController::class, 'index'])->name('applications.index');
-Route::put('/applications/update/{token}', [InvigilatorProfileController::class, 'update'])->name('applications.update');
+Route::prefix('applications')->name('applications.')->group(function () {
+    Route::get('{token}', [InvigilatorProfileController::class, 'index'])->name('index');
+    Route::put('{token}', [InvigilatorProfileController::class, 'update'])->name('update');
+    Route::put('declined/{token}', [InvigilatorProfileController::class, 'declined'])->name('declined');
+    Route::get('exportSinglePdf/{id}', [InvigilatorProfileController::class, 'exportSinglePdf'])->name('exportSinglePdf');
+    //Invitation
+    Route::prefix('invitation')->name('invitation.')->group(function () {
+        // Secure Response
+        Route::get('/respond/{token}', [InvitationResponseController::class, 'showResponse'])->name('response');
+        Route::post('/respond/{token}', [InvitationResponseController::class, 'submitResponse'])->name('submitResponse');
+        Route::get('/respond/{token}/download', [InvitationResponseController::class, 'generatePdf'])->name('generatePdf');
+    });
+});
 
+// Attendance
+Route::prefix('attendance')->name('attendance.')->group(function () {
+    Route::get('invigilators', [InvigilatorAttendanceController::class, 'index'])->name('invigilators.index');
+    Route::post('invigilators', [InvigilatorAttendanceController::class, 'store'])->name('invigilators.store');
+});
 // Services
 Route::group([
     'prefix' => 'services',
@@ -151,6 +270,12 @@ Route::group([
 });
 
 Route::prefix('admin')->name('admin.')->group(function () {
+
+    Route::get('/menus/guards', [MenuController::class, 'getGuards'])->name('menus.guards');
+
+    
+    
+
     Route::middleware(['guest:web', 'PreventBackHistory'])->group(function () {
         Route::get('login', [
             'as' => 'login',
@@ -173,6 +298,85 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(['auth:admin', 'PreventBackHistory'])->group(function () {
         //'middleware' => 'admin'
 
+        // ************Menus & Menu Permissions**********************
+Route::prefix('menus')->name('menus.')->group(function () {
+    // Main Menu Routes
+    Route::get('/', [MenuController::class, 'index'])->name('index');
+    Route::get('/options', [MenuController::class, 'getMenuOptions'])->name('options');
+    Route::get('/tree', [MenuController::class, 'getMenuTree'])->name('tree');
+    Route::post('/reorder', [MenuController::class, 'reorder'])->name('reorder');
+    Route::post('/', [MenuController::class, 'store'])->name('store');
+    Route::get('/{menu}', [MenuController::class, 'edit'])->name('edit');
+    Route::put('/{menu}', [MenuController::class, 'update'])->name('update');
+    Route::delete('/{menu}', [MenuController::class, 'destroy'])->name('destroy');
+   
+
+});
+
+// Menu Permission Routes
+    Route::prefix('menu-permissions')->name('menu-permissions.')->group(function () {
+    Route::get('/guards', [MenuPermissionController::class, 'getGuards'])->name('guards');    
+    Route::get('/', [MenuPermissionController::class, 'index'])->name('index');
+    Route::post('/', [MenuPermissionController::class, 'store'])->name('store');
+    Route::delete('/{menuPermission}', [MenuPermissionController::class, 'destroy'])->name('destroy');
+    Route::get('/menu/{menu}', [MenuPermissionController::class, 'getByMenu'])->name('menu');
+
+});
+
+
+        Route::get('/sms', [SmsController::class, 'index'])->name('sms.index');
+        Route::get('/sms/contacts', [SmsController::class, 'getContacts'])->name('sms.getContacts');
+        Route::post('/sms/send', [SmsController::class, 'send'])->name('sms.send');
+        Route::get('/sms/templates', [SmsTemplateController::class, 'getTemplates'])->name('sms.getTemplates');
+        Route::post('/sms/templates', [SmsTemplateController::class, 'saveTemplate'])->name('sms.saveTemplate');
+
+         Route::prefix('front-desk')->name('front-desk.')->group(function () {
+        Route::resource('postal-receive', App\Http\Controllers\Admin\PostalReceiveController::class)->parameters([
+            'postal-receive' => 'postalReceive'
+        ])->except(['create']);
+        
+        // Override edit and show routes to return JSON
+        Route::get('postal-receive/{postalReceive}/edit', [App\Http\Controllers\Admin\PostalReceiveController::class, 'edit'])->name('postal-receive.edit');
+        Route::get('postal-receive/{postalReceive}', [App\Http\Controllers\Admin\PostalReceiveController::class, 'show'])->name('postal-receive.show');
+
+        Route::resource('enquiry', App\Http\Controllers\Admin\EnquiryController::class)->parameters([
+            'enquiry' => 'enquiry'
+        ])->except(['create']);
+        
+        // Override edit and show routes to return JSON
+        Route::get('enquiry/{enquiry}/edit', [App\Http\Controllers\Admin\EnquiryController::class, 'edit'])->name('enquiry.edit');
+        Route::get('enquiry/{enquiry}', [App\Http\Controllers\Admin\EnquiryController::class, 'show'])->name('enquiry.show');
+    });
+
+
+//*************************************************PHONECALLLOGS***************************** */
+        Route::prefix('front-desk/phone-call-log')->name('front-desk.phone-call-log.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\PhoneCallLogController::class, 'index'])->name('index');
+        Route::post('/', [App\Http\Controllers\Admin\PhoneCallLogController::class, 'store'])->name('store');
+        Route::get('{phoneCallLog}/edit', [App\Http\Controllers\Admin\PhoneCallLogController::class, 'edit'])->name('edit');
+        Route::put('{phoneCallLog}', [App\Http\Controllers\Admin\PhoneCallLogController::class, 'update'])->name('update');
+        Route::delete('{phoneCallLog}', [App\Http\Controllers\Admin\PhoneCallLogController::class, 'destroy'])->name('destroy');
+    });
+/**************************************Postal Dispatch******************************************/
+    Route::prefix('front-desk/postal-dispatch')->name('front-desk.postal-dispatch.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\PostalDispatchController::class, 'index'])->name('index');
+        Route::post('/', [App\Http\Controllers\Admin\PostalDispatchController::class, 'store'])->name('store');
+        Route::get('{postalDispatch}/edit', [App\Http\Controllers\Admin\PostalDispatchController::class, 'edit'])->name('edit');
+        Route::put('{postalDispatch}', [App\Http\Controllers\Admin\PostalDispatchController::class, 'update'])->name('update');
+        Route::delete('{postalDispatch}', [App\Http\Controllers\Admin\PostalDispatchController::class, 'destroy'])->name('destroy');
+    });
+/***********************************************Visitors Book ***********************************/
+Route::prefix('front-desk/visitors-book')->name('front-desk.visitors-book.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\VisitorBookController::class, 'index'])->name('index');
+        Route::post('/', [App\Http\Controllers\Admin\VisitorBookController::class, 'store'])->name('store');
+        Route::get('{visitor}/edit', [App\Http\Controllers\Admin\VisitorBookController::class, 'edit'])->name('edit');
+        Route::put('{visitor}', [App\Http\Controllers\Admin\VisitorBookController::class, 'update'])->name('update');
+        Route::delete('{visitor}', [App\Http\Controllers\Admin\VisitorBookController::class, 'destroy'])->name('destroy');
+    });
+
+    
+
+
         Route::get('/', [AdminHome::class, 'index'])->name('home');
         Route::get('/registeredSubjects', [AdminHome::class, 'registeredSubjects'])->name('registeredsubjects');
         // ************Centers**********************
@@ -182,17 +386,112 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/centers/update-level/{id}', [CentersController::class, 'updateLevels'])->name('centers.updateLevels');
         Route::put('/centers/update-subjects/{id}', [CentersController::class, 'updateSubjects'])->name('centers.updateSubjects');
 
+        // invitations
+        Route::prefix('invitations')->name('invitations.')->group(function () {
+            // Invitations
+            Route::get('/', [InvitationController::class, 'index'])->name('index');
+            Route::post('/', [InvitationController::class, 'store'])->name('store');
+            Route::get('/{invitation}/edit', [InvitationController::class, 'edit'])->name('edit');
+            Route::put('/{invitation}', [InvitationController::class, 'update'])->name('update');
+            Route::delete('/{invitation}/delete', [InvitationController::class, 'destroy'])->name('destroy');
+            Route::post('/{invitation}/resend', [InvitationController::class, 'resend'])->name('resend');
+            Route::post('/bulk/resend/invitations', [InvitationController::class, 'bulkResend'])->name('bulk-resend');
+            Route::get('/csv/template', [InvitationController::class, 'downloadTemplate'])->name('downloadTemplate');
+            Route::post('/import-csv', [InvitationController::class, 'importCsv'])->name('importCsv');
+            Route::get('/export-csv/all/invitation', [InvitationController::class, 'exportCsv'])->name('exportCsv');
+            Route::resource('script-fee', InvitationScriptFeeController::class);
+
+            // Add workflow routes
+            Route::post('/{invitation}/start-workflow', [InvitationController::class, 'startWorkflow'])->name('start-workflow');
+            Route::get('/{invitation}/workflow', [InvitationController::class, 'workflowStatus'])->name('workflow.status');
+
+
+            //Recipients
+            Route::prefix('recipients')->name('recipients.')->group(function () {
+                Route::get('/{recipient}/edit', [InvitationRecipientController::class, 'edit'])->name('edit');
+                Route::put('/{recipient}', [InvitationRecipientController::class, 'update'])->name('update');
+                Route::delete('/{recipient}/delete', [InvitationRecipientController::class, 'destroy'])->name('destroy');
+            });
+            //Roles
+            Route::prefix('roles')->name('roles.')->group(function () {
+                Route::get('/', [InvitationRoleController::class, 'index'])->name('index');
+                Route::post('/', [InvitationRoleController::class, 'store'])->name('store');
+                Route::get('/{role}/fields', [InvitationRoleController::class, 'getFields'])->name('fields');
+                Route::get('/{role}/edit', [InvitationRoleController::class, 'edit'])->name('edit');
+                Route::post('/copy/{role}/positions', [InvitationRoleController::class, 'copyPositions'])->name('copyPositions');
+                Route::get('/{role}/designer', [InvitationRoleController::class, 'designer'])->name('designer');
+                Route::get('/{role}/pdf-template', [InvitationRoleController::class, 'pdfTemplate'])->name('pdfTemplate');
+                Route::post('/editor', [InvitationRoleController::class, 'saveField'])->name('saveField');
+                Route::post('/editor/remove-field', [InvitationRoleController::class, 'removeField'])->name('removeField');
+                Route::post('/editor/copy-field', [InvitationRoleController::class, 'copyField'])->name('copyField');
+                Route::put('/{role}', [InvitationRoleController::class, 'update'])->name('update');
+                Route::delete('/{role}', [InvitationRoleController::class, 'destroy'])->name('destroy');
+            });
+        });
+
+        Route::prefix('workflows')->name('workflows.')->group(function () {
+            // Workflow Definitions
+            Route::get('/', [WorkflowController::class, 'index'])->name('index');
+            Route::get('/create', [WorkflowController::class, 'create'])->name('create');
+            Route::post('/', [WorkflowController::class, 'store'])->name('store');
+            Route::get('/{workflow}/edit', [WorkflowController::class, 'edit'])->name('edit');
+            Route::put('/{workflow}', [WorkflowController::class, 'update'])->name('update');
+            Route::delete('/{workflow}', [WorkflowController::class, 'destroy'])->name('destroy');
+            Route::get('/{workflow}/steps', [WorkflowController::class, 'steps'])->name('steps');
+
+            // Workflow Instances
+            Route::post('/start', [WorkflowInstanceController::class, 'start'])->name('instances.start');
+            Route::get('/instances/{instance}', [WorkflowInstanceController::class, 'show'])->name('instances.show');
+
+        });
 
         // invigilation
-
         Route::prefix('invigilations')->name('invigilations.')->group(function () {
             // routes here
+            Route::resource('categories', InvigilationCatergory::class);
+            Route::resource('proprietors', InviglationProprietorController::class);
             Route::resource('types', InvigilationTypeController::class);
             Route::resource('candidatesrange', InvigilationCandidateController::class);
             Route::resource('roles', InvigilationRoleController::class);
             Route::resource('paymentmethods', InvigilationPaymentMethodController::class);
+            Route::get('/exportSinglePdf/{id}', [InvigilationListController::class, 'exportSinglePdf'])->name('contracts.exportSinglePdf');
+            Route::get('/exportMultiPdf', [InvigilationReportController::class, 'exportMultiPdf'])->name('contracts.exportMultiPdf');
+            Route::get('/invigilationReport', [InvigilationListController::class, 'invigilationReport'])->name('invigilationReport');
             Route::resource('contracts', InvigilationListController::class);
+            Route::get('download', [InvigilatorTimeSheetController::class, 'downloadCSV'])->name('timesheet.download');
+            Route::post('import', [InvigilatorTimeSheetController::class, 'import'])->name('import');
+            Route::get('/get-timesheet', [InvigilatorTimesheetController::class, 'getSubjects'])->name('timesheet.getsubjects');
+            Route::resource('timesheet', InvigilatorTimeSheetController::class);
         });
+
+        // ************Documents categories**********************
+
+        Route::resource('document-categories', DocumentCategoryController::class);
+        // ************Documents**********************
+        Route::get('/assigned/documents', [DocumentController::class, 'assignedDocuments'])->name('documents.assigned');
+        Route::get('/all/users-roles', [DocumentController::class, 'getRoleUser'])->name('documents.getRoleUser');
+        Route::get('/download/id/{id}/isVersion/{isVersion}', [DocumentController::class, 'downloadDocument'])->name('documents.download');
+        Route::resource('documents', DocumentController::class);
+        Route::resource('documents-comments', DocumentCommentController::class);
+        Route::resource('documents-versions', DocumentVersionController::class);
+
+        Route::prefix('documents')->name('documents.')->group(function () {
+            //Permission
+            Route::prefix('permissions')->name('permissions.')->group(function () {
+                Route::get('/{id}', [DocumentPermissionController::class, 'index'])->name('index');
+                Route::post('/{id}/users', [DocumentPermissionController::class, 'documentUserPermission'])->name('users.store');
+                Route::delete('/{id}/users/permissions', [DocumentPermissionController::class, 'deleteDocumentUserPermission'])->name('users.destroy');
+                Route::post('/{id}/roles', [DocumentPermissionController::class, 'documentRolePermission'])->name('roles.store');
+                Route::delete('/{id}/roles/permissions', [DocumentPermissionController::class, 'deleteDocumentRolePermission'])->name('roles.destroy');
+            });
+            Route::prefix('multipermissions')->name('multipermissions.')->group(function () {
+                Route::get('/multi-permissions', [DocumentPermissionControllerMulti::class, 'index'])->name('index');
+                Route::get('/centers/all', [DocumentPermissionControllerMulti::class, 'centersAccounts'])->name('centersAccounts');
+                Route::post('/multi/permissions', [DocumentPermissionControllerMulti::class, 'multipleDocumentsToUser'])->name('multipleDocumentsToUser');
+            });
+        });
+
+
 
         Route::get('/centers/reset-password/{id}', [CentersController::class, 'resetCenterPassword'])->name('centers.resetCenterPassword');
         Route::get('/centers/export-password', [CentersController::class, 'exportPassword'])->name('centers.exportpassword');
@@ -211,13 +510,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/users/update', [UserController::class, 'update'])->name('users.update');
         Route::post('/users/add', [UserController::class, 'store'])->name('users.store');
         Route::post('/users/change-password', [UserController::class, 'changePassword'])->name('users.changepassword');
-        Route::resource('sponsors', SponsorUserController::class);
+
+        Route::resource('sponsor-users', SponsorUserController::class);
 
         // ************Roles & Permissions**********************
         Route::resource('permissions', PermissionController::class);
         Route::put('/role/{id}', [RoleController::class, 'updateRolePermission'])->name('roles.updateRolePermission');
         Route::resource('roles', RoleController::class);
         // ************Subjects*********************************
+
+        Route::get('/subjects/sync/timetable', [SubjectController::class, 'syncToTimetable'])->name('subjects.syncToTimetable');
         Route::resource('subjects', SubjectController::class);
         // ************Components**************************
         Route::resource('components', ComponentController::class);
@@ -268,23 +570,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // ************Candidate Entries*********************
         Route::get('/candidates-entries', [CandidateEntryController::class, 'index'])->name('candidates.entries.index');
         Route::post('/candidates-entries', [CandidateEntryController::class, 'export'])->name('candidates.entries.export');
-        Route::get('/candidates-entries/autocompleteSearchCenter', [CandidateEntryController::class,'autocompleteSearchCenter'])->name('candidates.entries.autocompleteSearchCenter');
-        Route::get('/candidates-entries/autocompleteSearchSubject', [CandidateEntryController::class,'autocompleteSearchSubject'])->name('candidates.entries.autocompleteSearchSubject');
-        // ************Documents**********************
-        Route::prefix('document-categories')->name('document-categories.')->group(function () {
-            Route::get('/', [DocumentCategoryController::class, 'index'])->name('index');
-            Route::post('/', [DocumentCategoryController::class, 'store'])->name('store');
-            Route::get('/{id}/edit', [DocumentCategoryController::class, 'edit'])->name('edit');
-            Route::put('/{id}', [DocumentCategoryController::class, 'update'])->name('update');
-            Route::delete('/{id}', [DocumentCategoryController::class, 'destroy'])->name('destroy');
-        });
-        Route::prefix('documents')->name('documents.')->group(function () {
-            Route::get('/', [DocumentController::class, 'index'])->name('index');
-            Route::get('/roles-users', [DocumentController::class, 'getRoleUser'])->name('getRoleUser');
-            Route::post('/', [DocumentController::class, 'store'])->name('store');
-        });
-
-
+        Route::get('/candidates-entries/autocompleteSearchCenter', [CandidateEntryController::class, 'autocompleteSearchCenter'])->name('candidates.entries.autocompleteSearchCenter');
+        Route::get('/candidates-entries/autocompleteSearchSubject', [CandidateEntryController::class, 'autocompleteSearchSubject'])->name('candidates.entries.autocompleteSearchSubject');
 
         Route::get('/candidates-entries/autocompleteSearchCenter', [CandidateEntryController::class, 'autocompleteSearchCenter'])->name('candidates.entries.autocompleteSearchCenter');
 
@@ -299,12 +586,46 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/certificates', [CertificateController::class, 'index'])->name('certificates.index');
         Route::post('/certificates', [CertificateController::class, 'print'])->name('certificates.print');
 
-        // ****************Over Print**********************
-        Route::get('/over-print', [OverPrintController::class, 'index'])->name('over-print.index');
-        Route::post('/over-print', [OverPrintController::class, 'print'])->name('over-print.print');
+
+
+        // ****************PDF **********************
+        Route::prefix('pdf')->name('pdf.')->group(function () {
+            Route::resource('templates', PdfTemplateController::class);
+            Route::resource('categories', PdfCategoryController::class);
+            Route::get('/designer/{template_id}', [PdfController::class, 'index'])->name('designer.index');
+            Route::post('/designer/store', [PdfController::class, 'storeElement'])->name('designer.store-element');
+            Route::get('/designer/edit/{id}', [PdfController::class, 'findElement'])->name('designer.edit-element');
+            Route::put('/designer/{id}', [PdfController::class, 'updateElement'])->name('designer.update-element');
+            Route::post('/designer/save-element', [PdfController::class, 'saveElementPositions'])->name('designer.save-element-positions');
+            Route::get('/designer/get-table-columns/{table}', [PdfController::class, 'getTableColumns'])->name('designer.table-columns');
+            // ****************Over Print**********************
+            Route::get('/over-print', [OverPrintController::class, 'index'])->name('over-print.index');
+            Route::post('/over-print', [OverPrintController::class, 'print'])->name('over-print.print');
+            Route::post('/over-print-pdf', [OverPrintController::class, 'overPrint'])->name('over-print.pdf');
+        });
+
+
+
 
 
         // ****************Fees Charges**********************
+        Route::prefix('fees-stracture')->name('fees-stracture.')->group(function () {
+            Route::resource('types', FeeTypeController::class);
+            Route::get('/detail', [FeeGroupController::class, 'feeDetail'])->name('groups.detail');
+            Route::delete('/detail/{id}', [FeeGroupController::class, 'destroyDetail'])->name('groups.destroyDetail');
+            Route::put('/detail/{id}', [FeeGroupController::class, 'updateDetail'])->name('groups.updateDetail');
+            Route::post('/multdetails/{id}', [FeeGroupController::class, 'updateMultDetails'])->name('groups.updateMultDetails');
+            Route::resource('groups', FeeGroupController::class);
+            Route::resource('fines', FeeFineController::class);
+            Route::resource('fee-histories', FeeCandidateHistoryController::class);
+        });
+
+        // ****************Accounting**********************
+        Route::prefix('accounting')->name('accounting.')->group(function () {
+            Route::resource('accounts', FinanceAccountsController::class);
+            Route::resource('vouchers', FinanceVoucherController::class);
+        });
+
         Route::resource('fees', FeesController::class);
         Route::resource('late-fees', LateFeeController::class);
 
@@ -313,6 +634,26 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/payment-history-payment', [PaymentHistoryController::class, 'paymentHistory'])->name('payment-history.payments');
         // ****************Payment Verification *******************
         // centers
+        Route::prefix('centre-collection')->name('centre-collection.')->group(function () {
+            Route::get('center/{center_no}', [CentreCollectionController::class, 'center_collection'])->name('fees.center');
+            Route::resource('fees', CentreCollectionController::class);
+            // ******************Center charges *******************
+            Route::resource('center-charges', CenterChargesController::class);
+        });
+        //
+
+
+
+        Route::get('/Collection/{id}', [SponsorController::class, 'editSponsorCollection'])->name('sponsors.editSponsorCollection');
+        Route::put('/Collection/{id}', [SponsorController::class, 'updateSponsorCollection'])->name('sponsors.updateSponsorCollection');
+        Route::get('/All/Collection', [SponsorController::class, 'getSponsorAllCollection'])->name('sponsors.getSponsorAllCollection');
+        Route::get('/Collection', [SponsorController::class, 'getSponsorCollection'])->name('sponsors.getSponsorCollection');
+        Route::post('/Collection', [SponsorController::class, 'storeSponsorCollection'])->name('sponsors.storeSponsorCollection');
+        // ******************funders *******************
+        Route::resource('sponsors', SponsorController::class);
+
+
+
         Route::get('/payments-verification', [PaymentVerificationController::class, 'index'])->name('payments-verification.index');
         Route::get('/payments-verification-center/{center_no}', [PaymentVerificationController::class, 'center_proof_payments'])->name('payments-verification.center');
         Route::get('/verification-center-edit/{id}', [PaymentVerificationController::class, 'editProofPaymentCenter'])->name('payments-verification.center.edit');
@@ -320,6 +661,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/verification-center-delete/{id}', [PaymentVerificationController::class, 'deleteProofPaymentCenter'])->name('payments-verification.center.delete');
         Route::post('/center-charges/{id}', [PaymentVerificationController::class, 'centerCharges'])->name('payments-verification.centercharges');
         // candidates
+
+
+
 
         Route::post('/payments-verification-candidate-search', [PaymentVerificationController::class, 'searchCandidate'])->name('payments-verification.searchcandidate');
         Route::post('/payments-verification-store', [PaymentVerificationController::class, 'storeCandidate'])->name('payments-verification.storecandidate');
@@ -342,6 +686,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/fee-estamates-private-centers', [FeeEstamateController::class, 'privateCenters'])->name('fee-estamates.privatecenters');
 
 
+
+
+
+
+
+
+
+
+
         // ******************Reports *******************
         Route::get('/finantial-report', [FinantialReportController::class, 'index'])->name('finantial-report.index');
         Route::get('/finantial-report/download', [FinantialReportController::class, 'report'])->name('finantial-report.report');
@@ -350,15 +703,18 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // ******************Services *******************
         Route::resource('services', AdminService::class);
+        Route::resource('service-emails', ServiceEmailController::class);
         Route::resource('service-item', ServicesItemContoller::class);
+
         Route::resource('service-requirements', ServiceRequirementContoller::class);
+
+        Route::get('/service-sales/export-files', [ServiceSaleContolller::class, 'exportFiles'])->name('service-sales.exportFiles');
         Route::get('/service-sales/comments/{id}', [ServiceSaleContolller::class, 'editComments'])->name('service-sales.editcomments');
         Route::put('/service-sales/comments/{id}', [ServiceSaleContolller::class, 'updateComments'])->name('service-sales.updatecomments');
         Route::resource('service-sales', ServiceSaleContolller::class);
 
 
-        // ******************Center charges *******************
-        Route::resource('center-charges', CenterChargesController::class);
+
 
         // ******************Logs*********************
         Route::get('/user-activity', [LogController::class, 'index'])->name('logs.index');
@@ -369,11 +725,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/setting', [SettingController::class, 'index'])->name('setting.index');
         Route::put('/setting/{id}', [SettingController::class, 'update'])->name('setting.update');
 
+        // ******************Page menus*********************
+        Route::post('page-menus/updateOrder', [MenuController::class, 'updateOrder'])->name('page-menus.updateOrder');
+        Route::resource('page-menus', MenuController::class);
+
+
 
         // *************Publications Publication ************
         Route::get('/publications', [PublicationController::class, 'index'])->name('publications.index');
         Route::get('/publications-display', [PublicationController::class, 'displayPublications'])->name('publications.display');
-        Route::post('/publications', [PublicationController::class, 'update'])->name('publications.update');
+        Route::put('/publications/{id}', [PublicationController::class, 'update'])->name('publications.update');
+        Route::post('/publications', [PublicationController::class, 'store'])->name('publications.store');
 
         // ****************BackUp *******************
         Route::get('/backup', [BackUpController::class, 'index'])->name('backup.index');
@@ -405,16 +767,6 @@ Route::group(['prefix' => 'center', 'as' => 'center.',], function () {
         // Home    'middleware' => 'center'
         Route::get('/', [SchoolHome::class, 'index'])->name('home');
 
-        // Center
-        Route::prefix('invigilators')->name('invigilators.')->group(function () {
-            // routes here
-            Route::resource('invigilators', InvigilatorController::class);
-        });
-        Route::get('/invigilators', [InvigilatorController::class, 'index'])->name('invigilators.index');
-        Route::get('/invigilators/edit/{id}', [InvigilatorController::class, 'edit'])->name('invigilators.edit');
-        Route::post('/invigilators/store', [InvigilatorController::class, 'store'])->name('invigilators.store');
-        Route::put('/invigilators/update/{id}', [InvigilatorController::class, 'update'])->name('invigilators.update');
-        Route::delete('/invigilators/delete/{id}', [InvigilatorController::class, 'destroy'])->name('invigilators.destroy');
 
         // Candidates
         Route::get('/candidates', [CandidateController::class, 'index'])->name('candidates.index');
@@ -473,9 +825,17 @@ Route::group(['prefix' => 'center', 'as' => 'center.',], function () {
         Route::get('/payment-statement', [PaymentController::class, 'payment']);
         Route::post('/make-payment', [PaymentController::class, 'makePayement'])->name('payments.makepayment');
         Route::post('/upload-bank-stament', [PaymentController::class, 'uploadBankStament'])->name('payments.uploadBankStament');
+
+        Route::get('/download/id/{id}/isVersion/{isVersion}', [SchoolDocumentController::class, 'downloadDocument'])->name('documents.download');
+        Route::resource('documents', SchoolDocumentController::class);
+        Route::resource('invigilators', InvigilatorController::class);
+
+        Route::get('/invitations/{type}', [SchoolInvitationController::class, 'index'])->name('invitations.index');
+        Route::post('/invitations/action', [SchoolInvitationController::class, 'process'])->name('invitations.process');
+
+
     });
 });
-
 
 Route::group(['prefix' => 'candidate', 'as' => 'candidate.',], function () {
     Route::middleware(['guest:candidate', 'PreventBackHistory'])->group(function () {
@@ -498,6 +858,9 @@ Route::group(['prefix' => 'candidate', 'as' => 'candidate.',], function () {
         Route::get('/payment', [CandidatePayment::class, 'index'])->name('payment');
         Route::post('/payment-transaction', [CandidatePayment::class, 'paymentTransaction'])->name('transaction');
 
+
+        Route::get('/receipt/{id}', [CandidatePayment::class, 'printReceipt'])->name('payment.receipt');
+
         Route::get('/print-timetable', [Candidate::class, 'print'])->name('candidate.timetable');
 
 
@@ -507,7 +870,6 @@ Route::group(['prefix' => 'candidate', 'as' => 'candidate.',], function () {
         Route::post('/profile-update', [CandidateProfile::class, 'multiformPersonal'])->name('profile.update');
     });
 });
-
 
 Route::group(['prefix' => 'sponsor', 'as' => 'sponsor.',], function () {
     Route::middleware(['guest:sponsor', 'PreventBackHistory'])->group(function () {
@@ -536,7 +898,7 @@ Route::group(['prefix' => 'sponsor', 'as' => 'sponsor.',], function () {
             'as' => 'logout',
             'uses' => 'App\Http\Controllers\Sponsor\Auth\LoginController@logout'
         ]);
-        Route::get('/', [Sponsor::class, 'index'])->name('home');
+        Route::get('/', [SponsorCandidate::class, 'index'])->name('home');
         Route::get('/candidate', [SponsorCandidate::class, 'index'])->name('candidate.index');
         Route::post('/center-level', [SponsorCandidate::class, 'centers'])->name('candidate.centers');
         Route::get('/profile', [SponsorProfile::class, 'index'])->name('profile.index');
@@ -544,4 +906,5 @@ Route::group(['prefix' => 'sponsor', 'as' => 'sponsor.',], function () {
         Route::get('/candidate/{id}/edit', [SponsorCandidate::class, 'edit'])->name('candidate.edit');
         Route::put('/candidate/{id}', [SponsorCandidate::class, 'update'])->name('candidate.update');
     });
+
 });

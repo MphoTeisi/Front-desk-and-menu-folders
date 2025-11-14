@@ -22,11 +22,12 @@
                                     + Add type
                                 </button>
 
-                                <table class="table table-striped"id="data-table-invigilation">
+                                <table class="table table-striped" id="data-table-invigilation">
                                     <thead>
                                         <tr>
                                             <th>ID</th>
-                                            <th>Invigilator Type</th>
+                                            <th>Invigilation Catergories</th>
+                                            <th>Invigilator Types</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>
@@ -52,18 +53,31 @@
                                                 <form id="type-add-form" method="post"
                                                     action="{{ route('admin.invigilations.types.store') }}">
                                                     @csrf
-                                                    <div class="form-group row">
+                                                    <div class="form-group row center  col-sm-12">
+                                                        <label for="invigilation_type"
+                                                            class="col-sm-4 col-form-label">Invigilation Catergory</label>
+                                                        <div class="col-sm-8">
+                                                            <select class="form-control" name="invigilation_catergories_id">
+                                                                <option selected>Select</option>
 
-                                                        <div class="form-group row center col-sm-12">
-                                                            <label for="invigilation_type"
-                                                                class="col-sm-4 col-form-label">Invigilator
-                                                                Type</label>
-                                                            <div class="col-sm-8">
-                                                                <input type="text" class="form-control" name="name"
-                                                                    id="name" placeholder=" ">
-                                                            </div>
+                                                                @foreach ($invigilationcatergories as $invigilationcatergory)
+                                                                    <option value="{{ $invigilationcatergory->id }}">
+                                                                        {{ $invigilationcatergory->name }}</option>
+                                                                @endforeach
+                                                            </select>
                                                         </div>
                                                     </div>
+
+                                                    <div class="form-group row center col-sm-12">
+                                                        <label for="invigilation_type"
+                                                            class="col-sm-4 col-form-label">Invigilator
+                                                            Types</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="text" class="form-control" name="name"
+                                                                id="name" placeholder=" ">
+                                                        </div>
+                                                    </div>
+                                                    <div class="clearfix"></div>
 
                                                 </form>
                                             </div>
@@ -76,7 +90,7 @@
                                     </div>
                                 </div>
                                 <!-- Modal Edit invigilation type-->
-                                <div class="modal fade" id="type-modal" tabindex="-1" role="dialog"
+                                <div class="modal fade" id="edit-type-modal" tabindex="-1" role="dialog"
                                     aria-labelledby="exampleModalLabel" aria-hidden="true">
                                     <div class="modal-dialog" role="document">
                                         <div class="modal-content">
@@ -88,18 +102,32 @@
                                                 </button>
                                             </div>
                                             <div class="modal-body">
-                                                <form id="type-edit-form" method="post" action="">
+                                                <form id="type-edit-form" method="POST" action="">
                                                     @csrf
-                                                    <div class="form-group row">
+                                                    @method('PUT')
+                                                    <div class="form-group row center  col-sm-12">
+                                                        <label for="invigilation_type"
+                                                            class="col-sm-4 col-form-label">Invigilation Catergory</label>
+                                                        <div class="col-sm-8">
+                                                            <select class="form-control" name="invigilation_catergories_id">
+                                                                <option selected>Select</option>
 
-                                                        <div class="form-group row col-sm-12">
-                                                            <label for="invigilation_type"
-                                                                class="col-sm-4 col-form-label">Invigilator
-                                                                Type</label>
-                                                            <div class="col-sm-8">
-                                                                <input type="text" class="form-control" name="name"
-                                                                    id="name" placeholder="Invigilation Type">
-                                                            </div>
+                                                                @foreach ($invigilationcatergories as $invigilationcatergory)
+                                                                    <option value="{{ $invigilationcatergory->id }}">
+                                                                        {{ $invigilationcatergory->name }}
+                                                                    </option>
+                                                                @endforeach
+                                                            </select>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="form-group row center col-sm-12">
+                                                        <label for="invigilation_type"
+                                                            class="col-sm-4 col-form-label">Invigilator
+                                                            Types</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="text" class="form-control" name="name"
+                                                                id="name" placeholder=" ">
                                                         </div>
                                                     </div>
 
@@ -152,6 +180,10 @@
                                                         name: 'id'
                                                     },
                                                     {
+                                                        data: 'invigilation_catergories.name',
+                                                        name: 'invigilation_catergories.name'
+                                                    },
+                                                    {
                                                         data: 'name',
                                                         name: 'name'
                                                     },
@@ -175,70 +207,82 @@
                                                     type: 'POST',
                                                     data: addForm.serialize(),
                                                     success: function(data) {
+                                                        console.log(data)
                                                         if ($.isEmptyObject(data.errors)) {
 
                                                             $('#add-type-modal').modal('hide');
 
                                                             toastr.success(data.success);
 
-                                                            $('#type-add-form').DataTable().ajax.reload();
-
-                                                        } else {
-                                                            printErrorMsg('#add-type-modal', data.errors);
-                                                        }
-                                                    }
-
-                                                });
-                                            });
-
-                                            //edit
-                                            $(document).on('click', '.edit-type', function() {
-                                                var url = $(this).data("url");
-                                                $.ajax({
-                                                    type: "GET",
-                                                    url: url,
-                                                    success: function(data) {
-
-                                                        $("#type-edit-form").attr('action', url);
-
-                                                        $('#type-modal').modal('show');
-                                                        var invigilation = data.invigilation;
-                                                        var url = data.url;
-
-                                                        $("#type-edit-form #name").val(invigilation.name);
-                                                        $("#type-edit-form").attr('action', url);
-                                                        // table.draw();
-                                                    },
-                                                    error: function(data) {
-                                                        console.log('Error:', data);
-                                                    }
-                                                });
-                                            });
-
-                                            // Update
-                                            $(document).on('click', '#update-type', function(e) {
-                                                var editForm = $("#type-edit-form");
-                                                var url = editForm.attr('action');
-
-                                                $.ajax({
-                                                    type: "PUT",
-                                                    data: editForm.serializeArray(),
-                                                    url: url,
-
-                                                    success: function(data) {
-                                                        if ($.isEmptyObject(data.errors)) {
-                                                            $('#type-modal').modal('hide');
-                                                            toastr.success(data.success);
 
                                                             $('#data-table-invigilation').DataTable().ajax.reload();
 
                                                         } else {
                                                             printErrorMsg('#add-type-modal', data.errors);
                                                         }
+                                                    }
+
+                                                });
+                                            })
+                                            //edit
+                                            $(document).on('click', '.edit-type', function() {
+
+                                                var url = $(this).data("url");
+                                                $.ajax({
+                                                    type: "GET",
+                                                    url: url,
+                                                    success: function(data) {
+                                                        $('#edit-type-modal').modal('show');
+                                                        //Refresh table
+                                                        table.draw();
+                                                        var invigilation = data.invigilation;
+                                                        var url = data.url;
+
+                                                        var form = '#type-edit-form';
+
+                                                        $(`${form} input, ${form} select`).each(
+                                                            function(index) {
+                                                                var input = $(this);
+                                                                console.log('Type: ' + input.attr('type') + 'Name: ' + input
+                                                                    .attr(
+                                                                        'name') +
+                                                                    'Value: ' + input.val());
+                                                                var name = input.attr('name');
+
+                                                                $(`${form} #${name}`).val(invigilation[name]);
+                                                                $("#type-edit-form").attr('action', url);
+
+                                                            }
+                                                        );
+                                                    },
+                                                    error: function(data) {
+                                                        console.log('Error:', data);
+                                                    }
+                                                });
+                                            });
+                                            // Update
+                                            $(document).on('click', '#update-type', function(e) {
+                                                var editForm = $("#type-edit-form");
+                                                var url = editForm.attr('action');
+
+                                                $.ajax({
+                                                    type: "POST",
+                                                    data: editForm.serializeArray(),
+                                                    headers: {
+                                                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                                                    },
+                                                    url: url,
+                                                    success: function(data) {
+                                                        if ($.isEmptyObject(data.errors)) {
+                                                            $('#type-modal').modal('hide');
+                                                            toastr.success(data.success);
+                                                            $('#data-table-invigilation').DataTable().ajax.reload();
+                                                        } else {
+                                                            printErrorMsg('#type-modal', data.errors);
+                                                        }
 
 
                                                     }
-
                                                 });
                                             });
 
